@@ -8,9 +8,11 @@ on:
     # a chain already stored this week is left out without contacting it. The crons are UTC:
     # GitHub's scheduler did not fire entries with a time zone. London's winter hours are UTC;
     # in summer each run comes an hour after its window, still inside it.
-    - cron: "15 6-8 * * 2" # Tuesday 06:00 London: most chains, and ODEON
-    - cron: "15 6-8 * * 3" # Wednesday 06:00 London: Everyman
-    - cron: "15 21-23 * * 3" # Wednesday 21:00 London: ODEON again, only if its Tuesday run fell short
+    # Off the quarter hour, when GitHub's scheduler is busiest. If the schedule stops firing,
+    # rewriting these lines (or disabling and enabling the workflow) makes GitHub register it again.
+    - cron: "23 6-8 * * 2" # Tuesday 06:00 London: most chains, and ODEON
+    - cron: "23 6-8 * * 3" # Wednesday 06:00 London: Everyman
+    - cron: "23 21-23 * * 3" # Wednesday 21:00 London: ODEON again, only if its Tuesday run fell short
   workflow_dispatch:
     inputs:
       chains:
