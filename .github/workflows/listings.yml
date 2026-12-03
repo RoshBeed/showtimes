@@ -23,10 +23,11 @@ on:
         type: choice
         options: [check, run]
         default: check
-# One run at a time, each kept in turn.
+# One run at a time; a newer one waiting replaces an older one waiting, which is harmless as a
+# check contacts only chains still due. (No FIFO `queue:` here: a test of whether that newer
+# key kept GitHub from firing this schedule, which fired twice in two weeks.)
 concurrency:
   group: listings
-  queue: max
 permissions:
   contents: write # the data release
   actions: write # keeping this schedule enabled
