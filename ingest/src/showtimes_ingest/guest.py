@@ -14,7 +14,7 @@ import time
 from contextlib import nullcontext
 from urllib.parse import urlencode
 
-from showtimes_ingest.http import USER_AGENT
+from showtimes_ingest.http import USER_AGENT, NotFound
 from showtimes_ingest.log import log
 from showtimes_ingest.tokens import CurlTokenProvider, SessionError
 
@@ -183,6 +183,8 @@ class Client:
             raise SessionError(f"{self.source.name}: {route} returned HTTP {status}")
         if status == 204:
             return {}
+        if status == 404:
+            raise NotFound(f"{self.source.name}: {route} returned HTTP 404")
         if status != 200:
             raise RuntimeError(f"{self.source.name}: {route} returned HTTP {status}")
         try:

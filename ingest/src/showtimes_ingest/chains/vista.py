@@ -7,6 +7,7 @@ from itertools import batched
 
 from showtimes_ingest import refresh
 from showtimes_ingest.guest import session
+from showtimes_ingest.http import NotFound
 from showtimes_ingest.log import log
 from showtimes_ingest.store import connect, utc
 from showtimes_ingest.week import TZ
@@ -83,6 +84,7 @@ def collect(client, today, known=None, scope=None, catalogue=False, batch_size=5
                 "filmAvailabilities", []
             ):
                 availability[(site, item["filmId"])] = item.get("categories", [])
+    skipped = set()
     for day in sorted(days):
         if day < str(today):
             continue
@@ -90,9 +92,17 @@ def collect(client, today, known=None, scope=None, catalogue=False, batch_size=5
             sorted(days[day] & stored), batch_size or len(stored) or 1
         ):
             params = [("siteIds", site) for site in batch]
-            rows, movies = screening_rows(
-                client.get(f"showtimes/by-business-date/{day}", params), stored
-            )
+            try:
+                answer = client.get(f"showtimes/by-business-date/{day}", params)
+            except NotFound:
+                # Listed in the calendar but not served yet (ODEON, before its week is out):
+                # keep the rest, and let the run count as short so it is tried once more.
+                log.warning(
+                    "Vista: %s not served yet for %s; skipped", day, ", ".join(batch)
+                )
+                skipped.add(day)
+                continue
+            rows, movies = screening_rows(answer, stored)
             films = movies | films
             shows.update(((row["cinema_id"], row["id"]), row) for row in rows)
     if not shows and not catalogue:
@@ -106,6 +116,7 @@ def collect(client, today, known=None, scope=None, catalogue=False, batch_size=5
         "films": list(films.values()),
         "stored_cinemas": stored,
         "screenings": list(shows.values()),
+        "skipped_days": sorted(skipped),
         "availability": {
             (row["cinema_id"], row["film_id"]): ["NowShowing"] for row in shows.values()
         }
