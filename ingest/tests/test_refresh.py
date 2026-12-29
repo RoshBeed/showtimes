@@ -87,6 +87,32 @@ class RefreshTest(unittest.TestCase):
         )
         self.assertEqual(client.requests, 0)
 
+    def test_odeon_that_skipped_a_day_not_served_yet_is_tried_once_more_on_wednesday(
+        self,
+    ):
+        tuesday = datetime(2026, 11, 24, 6, 15, tzinfo=TZ)
+        self.assertEqual(self.check(name="odeon", moment=tuesday), "ingested")
+        self.stored_until(
+            "2026-12-03"
+        )  # the week reaches Thursday, but a day was skipped
+        with store.connect(self.path) as db:
+            db.execute("INSERT INTO state VALUES ('skipped_days', '2026-11-27')")
+        client = API()
+        self.assertEqual(
+            self.check(client, "odeon", datetime(2026, 11, 24, 8, 15, tzinfo=TZ)),
+            "done",
+        )
+        self.assertEqual(client.requests, 0)
+        evening = datetime(2026, 11, 25, 21, 15, tzinfo=TZ)
+        self.assertEqual(self.check(name="odeon", moment=evening), "ingested")
+        # That run served every day, so the marker is gone and the week is done.
+        with store.connect(self.path) as db:
+            self.assertIsNone(
+                db.execute(
+                    "SELECT value FROM state WHERE key = 'skipped_days'"
+                ).fetchone()
+            )
+
     def test_odeon_with_its_whole_week_on_tuesday_is_done_for_the_week(self):
         tuesday = datetime(2026, 11, 24, 6, 15, tzinfo=TZ)
         self.assertEqual(self.check(name="odeon", moment=tuesday), "ingested")

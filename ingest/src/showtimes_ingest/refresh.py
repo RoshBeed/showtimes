@@ -40,6 +40,7 @@ def ingest(path, name, collect, client, today=None, after_store=None):
             for key, value in (
                 ("transport", getattr(client, "transport", "http")),
                 ("fallback_reason", getattr(client, "fallback_reason", None)),
+                ("skipped_days", ",".join(data.get("skipped_days", [])) or None),
             ):
                 if value is None:
                     db.execute("DELETE FROM state WHERE key = ?", (key,))
@@ -89,14 +90,18 @@ def settled_reason(path, name, moment=None):
 
 def short_of_week(path, name, boundary, success, moment):
     """Whether a run that stopped short of the week's Thursday is due once more:
-    only for a chain with a fallback, once it opens, and only for a run before it."""
+    only for a chain with a fallback, once it opens, and only for a run before it.
+    A run that skipped a listed day not served yet is short too."""
     retry = fallback(name, boundary)
     if retry is None or moment < retry or success >= retry:
         return False
     _, thursday = release_week(boundary.date())
     with connect(path) as db:
         (last,) = db.execute("SELECT MAX(business_date) FROM screenings").fetchone()
-    return last is None or last < thursday.isoformat()
+        skipped = db.execute(
+            "SELECT value FROM state WHERE key = 'skipped_days'"
+        ).fetchone()
+    return last is None or last < thursday.isoformat() or bool(skipped)
 
 
 def check(path, name, collect, client, moment=None, after_store=None):

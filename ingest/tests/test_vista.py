@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 from showtimes_ingest.chains import cineworld, curzon, vista
 from showtimes_ingest.guest import Client
+from showtimes_ingest.http import NotFound
 from showtimes_ingest.store import connect
 from showtimes_ingest.tokens import extract_token
 
@@ -98,6 +99,7 @@ class API:
     def __init__(self):
         self.requests, self.calls = 0, []
         self.fail = False
+        self.missing = set()  # (day, site) listed in the calendar but answering 404
 
     def get(self, route, params=()):
         self.requests += 1
@@ -140,6 +142,8 @@ class API:
         if self.fail:
             raise RuntimeError("source unavailable")
         day = route.rsplit("/", 1)[-1]
+        if any((day, site) in self.missing for site in ids):
+            raise NotFound(f"vista: {route} returned HTTP 404")
         return {
             "showtimes": [
                 {
@@ -179,6 +183,35 @@ class VistaTest(unittest.TestCase):
             {"2026-11-19", "2027-06-20"},
         )
         self.assertEqual(data["screenings"][-1]["screen"], "Screen 1")
+
+    def test_a_listed_day_not_served_yet_is_skipped_for_its_cinemas_only(self):
+        client = API()
+        client.missing = {("2026-11-19", "000")}  # the first batch of five, that day
+        with self.assertLogs("showtimes", "WARNING"):
+            data = vista.collect(client, TODAY)
+        self.assertEqual(data["skipped_days"], ["2026-11-19"])
+        # The other cinema that day and every cinema on the other day are kept.
+        self.assertEqual(len(data["screenings"]), 7)
+
+    def test_nothing_served_at_all_still_fails_and_keeps_the_previous_listings(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = str(Path(folder) / "listings.sqlite")
+            cineworld.ingest(path, TODAY, API())
+            client = API()
+            client.missing = {
+                (day, str(i).zfill(3))
+                for day in ("2026-11-19", "2027-06-20")
+                for i in range(6)
+            }
+            with (
+                self.assertLogs("showtimes", "WARNING"),
+                self.assertRaises(RuntimeError),
+            ):
+                cineworld.ingest(path, TODAY, client)
+            with connect(path) as db:
+                self.assertEqual(
+                    db.execute("SELECT count(*) FROM screenings").fetchone()[0], 12
+                )
 
     def test_partial_fetch_keeps_previous_database_for_both_providers(self):
         for provider in (cineworld, curzon):

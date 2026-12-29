@@ -164,7 +164,9 @@
   with the GitHub Actions layer cache, so apt, curl-impersonate and WebKit download only when
   the Dockerfile or what it copies changes. Vista accepts at most five cinema IDs
   per request; collect only the cinemas advertised for each business date, with
-  no arbitrary future cutoff. Guest tokens stay in memory/stdin, never logs or files.
+  no arbitrary future cutoff. A date the calendar lists but that answers 404 for a batch
+  (ODEON on Tuesdays, before its week is out) is skipped for those cinemas and recorded as
+  `skipped_days`, which makes the run short, so ODEON's Wednesday fallback tries it again. Guest tokens stay in memory/stdin, never logs or files.
 - The README is for visitors only: what the site does and how to use it, with one listings badge
   at the top. No development detail (that belongs here) and no keys (`:help` has them). Keep it
   short. The badge is a shields.io endpoint, `data/badge.json` on the live site, written by the
