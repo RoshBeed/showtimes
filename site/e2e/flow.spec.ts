@@ -32,6 +32,20 @@ async function visit(page: Page, address: string) {
   await expect(page.locator('.column.showtimes .bar .count')).toHaveText(/\d/);
 }
 
+test('a page kept from before a deploy, whose script or listings are gone, reloads itself once', async ({ page }) => {
+  // Its script answers 404 the first time, as an old page's would after a deploy replaced it.
+  let missing = true;
+  await page.route('**/assets/index-*.js', (route) => (missing ? ((missing = false), route.fulfill({ status: 404, body: '' })) : route.continue()));
+  await visit(page, '/');
+  expect(missing).toBe(false);
+  // Its listings answer 404 the first time: the same, for a script still held in memory.
+  let gone = true;
+  await page.route('**/data/*.json.gz', (route) => (gone ? ((gone = false), route.fulfill({ status: 404, body: '' })) : route.fallback()));
+  await page.goto('/?again#cols=film'); // a new visit, not a change of view
+  await expect(page.locator('.column.showtimes .bar .count')).toHaveText(/\d/);
+  expect(gone).toBe(false);
+});
+
 test('the site opens on the finder, with the default columns and a quick start', async ({ page }) => {
   await visit(page, '/');
   await expect(titles(page)).toHaveText(['Chain', 'Cinema', 'Film', 'Showtimes', /./]);

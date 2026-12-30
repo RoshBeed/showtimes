@@ -6,6 +6,21 @@
     <meta name="color-scheme" content="dark" />
     <title>showtimes</title>
     <link rel="stylesheet" href="./src/style.css" />
+    <script>
+      // A page kept from before a deploy (Pages lets browsers keep it ten minutes; a phone tab
+      // longer) names a script and listings that the deploy replaced. Its script then fails to
+      // load and the page would wait here for ever: fetch this page afresh and reload, once.
+      window.refreshStalePage = function () {
+        var visit = performance.getEntriesByType('navigation')[0];
+        if (visit && visit.type === 'reload') return false; // already tried: say so instead
+        fetch(location.href, { cache: 'reload' }).finally(function () { location.reload(); });
+        return true;
+      };
+      addEventListener('error', function (event) {
+        var target = event.target;
+        if (target && (target.tagName === 'SCRIPT' || target.tagName === 'LINK')) window.refreshStalePage();
+      }, true);
+    </script>
   </head>
   <body>
     <div id="app"><p class="loading">Loading the listings…</p></div>
