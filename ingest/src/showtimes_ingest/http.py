@@ -20,6 +20,10 @@ class NotFound(RuntimeError):
     """A 404: the page is gone, which a chain may expect for a film it has just withdrawn."""
 
 
+class ServerError(RuntimeError):
+    """A 5xx: the chain's own server failed on that request (Vue, for one cinema at a time)."""
+
+
 class Client:
     def __init__(self, base, pause=1.0, timeout=60):
         self.base, self.pause, self.timeout = base.rstrip("/"), pause, timeout

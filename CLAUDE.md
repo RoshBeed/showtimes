@@ -62,8 +62,8 @@
   and builds the site.
 - Collection is weekly, not daily (the user's decision on 2026-11-20): each chain is due once per
   window in `policy.py` (Everyman Wednesday 06:00, the rest Tuesday 06:00, London time; ODEON,
-  which some weeks publishes only by Wednesday evening, is tried once more at Wednesday 21:00 when
-  its Tuesday run stopped short of the week's Thursday: `FALLBACK`), and Listings' crons (in UTC: GitHub's scheduler did not fire crons given a time zone) run at
+  which some weeks publishes only by Wednesday evening, and Vue are tried once more at Wednesday
+  21:00 when their Tuesday run stopped short of the week's Thursday or skipped something: `FALLBACK`), and Listings' crons (in UTC: GitHub's scheduler did not fire crons given a time zone) run at
   each window and twice more an hour later (a chain
   already stored is left out without contacting it). Keep the crons and `policy.py` in step.
   Publish also runs alone on a push to `main` or by hand, building the release's files as they are.
@@ -166,7 +166,9 @@
   per request; collect only the cinemas advertised for each business date, with
   no arbitrary future cutoff. A date the calendar lists but that answers 404 for a batch
   (ODEON on Tuesdays, before its week is out) is skipped for those cinemas and recorded as
-  `skipped_days`, which makes the run short, so ODEON's Wednesday fallback tries it again. Guest tokens stay in memory/stdin, never logs or files.
+  `skipped`, which makes the run short, so ODEON's Wednesday fallback tries it again. Vue does the
+  same for a cinema its own server fails on (HTTP 5xx), unless more than a quarter fail, which
+  fails the run and keeps the previous listings. Guest tokens stay in memory/stdin, never logs or files.
 - The README is for visitors only: what the site does and how to use it, with one listings badge
   at the top. No development detail (that belongs here) and no keys (`:help` has them). Keep it
   short. The badge is a shields.io endpoint, `data/badge.json` on the live site, written by the

@@ -14,6 +14,8 @@ import os
 import time
 from urllib.parse import urlencode
 
+from showtimes_ingest.http import ServerError
+
 FETCH = """async ([url, method, body]) => {
   const response = await fetch(url, {
     method, credentials: 'include', body: body ?? undefined,
@@ -133,6 +135,8 @@ class Browser:
             )
         finally:
             self.last = time.monotonic()
+        if status >= 500:
+            raise ServerError(f"HTTP {status} from {url}")
         if status != 200:
             raise RuntimeError(f"HTTP {status} from {url}")
         if raw:

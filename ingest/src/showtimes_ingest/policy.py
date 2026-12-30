@@ -20,8 +20,9 @@ WEEKLY = {
 }
 DEFAULT = (1, time(6))
 # ODEON publishes on Tuesday, but some weeks only by Wednesday evening: a Tuesday run
-# whose showings stop short of the week's Thursday is tried once more from here.
-FALLBACK = {"odeon": (2, time(21))}
+# whose showings stop short of the week's Thursday, or that skipped something (a day ODEON
+# lists but does not serve yet, a Vue cinema its server failed on), is tried once more from here.
+FALLBACK = {"odeon": (2, time(21)), "vue": (2, time(21))}
 GRACE = timedelta(hours=2)
 
 

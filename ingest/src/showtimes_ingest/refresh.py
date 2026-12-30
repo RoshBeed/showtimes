@@ -40,7 +40,7 @@ def ingest(path, name, collect, client, today=None, after_store=None):
             for key, value in (
                 ("transport", getattr(client, "transport", "http")),
                 ("fallback_reason", getattr(client, "fallback_reason", None)),
-                ("skipped_days", ",".join(data.get("skipped_days", [])) or None),
+                ("skipped", ",".join(data.get("skipped", [])) or None),
             ):
                 if value is None:
                     db.execute("DELETE FROM state WHERE key = ?", (key,))
@@ -98,9 +98,7 @@ def short_of_week(path, name, boundary, success, moment):
     _, thursday = release_week(boundary.date())
     with connect(path) as db:
         (last,) = db.execute("SELECT MAX(business_date) FROM screenings").fetchone()
-        skipped = db.execute(
-            "SELECT value FROM state WHERE key = 'skipped_days'"
-        ).fetchone()
+        skipped = db.execute("SELECT value FROM state WHERE key = 'skipped'").fetchone()
     return last is None or last < thursday.isoformat() or bool(skipped)
 
 
