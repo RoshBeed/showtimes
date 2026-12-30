@@ -5,6 +5,7 @@ import unittest
 from datetime import date
 
 from showtimes_ingest.chains import vue
+from showtimes_ingest.http import ServerError
 
 TODAY = date(2026, 11, 11)
 
@@ -14,9 +15,12 @@ class FakeVue:
 
     def __init__(self):
         self.requests = 0
+        self.failing = set()  # cinema ids whose film list Vue's server fails on
 
     def fetch(self, path, params=(), form=None, raw=False):
         self.requests += 1
+        if any(f"/cinemas/{cinema}/films" in path for cinema in self.failing):
+            raise ServerError(f"HTTP 500 from {path}")
         if path == f"{vue.API}/cinemas":
             return {
                 "result": [
@@ -109,6 +113,26 @@ class FakeVue:
 
 
 class VueTest(unittest.TestCase):
+    def test_a_cinema_vue_fails_on_is_skipped_and_the_others_are_kept(self):
+        site = FakeVue()
+        site.failing = {"10051"}
+        everything = vue.collect(FakeVue(), TODAY, {})
+        with self.assertLogs("showtimes", "WARNING"):
+            data = vue.collect(site, TODAY, {})
+        self.assertEqual(data["skipped"], ["10051"])
+        self.assertEqual(everything["skipped"], [])
+        self.assertTrue(all(row["cinema_id"] != "10051" for row in data["screenings"]))
+        self.assertEqual(
+            [row for row in everything["screenings"] if row["cinema_id"] != "10051"],
+            data["screenings"],
+        )
+
+    def test_vue_failing_on_more_than_a_quarter_of_cinemas_fails_the_run(self):
+        site = FakeVue()
+        site.failing = {"10030", "10051"}  # every cinema: Vue is down
+        with self.assertLogs("showtimes", "WARNING"), self.assertRaises(RuntimeError):
+            vue.collect(site, TODAY, {})
+
     def test_collect_reads_cinemas_once_their_addresses_and_every_showing_from_today(
         self,
     ):

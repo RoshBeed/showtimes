@@ -189,7 +189,7 @@ class VistaTest(unittest.TestCase):
         client.missing = {("2026-11-19", "000")}  # the first batch of five, that day
         with self.assertLogs("showtimes", "WARNING"):
             data = vista.collect(client, TODAY)
-        self.assertEqual(data["skipped_days"], ["2026-11-19"])
+        self.assertEqual(data["skipped"], ["2026-11-19"])
         # The other cinema that day and every cinema on the other day are kept.
         self.assertEqual(len(data["screenings"]), 7)
 
