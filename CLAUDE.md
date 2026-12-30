@@ -9,7 +9,9 @@
   the page; the browser runs no SQL and no WebAssembly. The documents' names carry a hash of their
   contents (`listings-<hash>.json.gz`, listed in `data/manifest.json` and built into the page as
   `__DATA__`), so a page always fetches the listings it was built with, whatever Pages' 10-minute
-  cache holds. When the full document passes about 8 MB compressed (4.6 MB on 2026-11-23), split
+  cache holds. A page older than the latest deploy (its script or listings answer 404, as
+  each publish replaces both) fetches itself afresh and reloads once (`refreshStalePage` in
+  `index.html`), instead of waiting on "Loading the listings…". When the full document passes about 8 MB compressed (4.6 MB on 2026-11-23), split
   it by region as `london` is split.
 - Each chain is two adapters. `ingest/src/showtimes_ingest/chains/<chain>/` fetches it (the
   interface is in `chains/__init__.py`); `site/src/chains/<chain>.ts` reads its stored record
