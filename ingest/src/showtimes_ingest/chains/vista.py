@@ -116,7 +116,7 @@ def collect(client, today, known=None, scope=None, catalogue=False, batch_size=5
         "films": list(films.values()),
         "stored_cinemas": stored,
         "screenings": list(shows.values()),
-        "skipped_days": sorted(skipped),
+        "skipped": sorted(skipped),
         "availability": {
             (row["cinema_id"], row["film_id"]): ["NowShowing"] for row in shows.values()
         }

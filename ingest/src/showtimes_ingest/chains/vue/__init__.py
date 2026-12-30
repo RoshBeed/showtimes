@@ -20,6 +20,7 @@ from datetime import datetime, timedelta
 
 from showtimes_ingest import refresh
 from showtimes_ingest.browser import Browser
+from showtimes_ingest.http import ServerError
 from showtimes_ingest.log import log
 from showtimes_ingest.scores import search_title
 from showtimes_ingest.store import utc
@@ -192,11 +193,18 @@ def collect(client, today, known=None):
         ("includesSession", "true"),
         ("includeSessionAttributes", "true"),
     ]
+    skipped = []
     for cinema in listed:
         cinema_id = cinema["cinemaId"]
-        for film in (
-            client.fetch(f"{API}/cinemas/{cinema_id}/films", params).get("result") or []
-        ):
+        try:
+            answer = client.fetch(f"{API}/cinemas/{cinema_id}/films", params)
+        except ServerError as error:
+            # Vue's own server failing on one cinema: keep the others, and let the run count
+            # as short so it is tried once more on Wednesday evening.
+            log.warning("vue: cinema %s skipped: %s", cinema_id, error)
+            skipped.append(str(cinema_id))
+            continue
+        for film in answer.get("result") or []:
             films.setdefault(film["filmId"], film_row(film))
             availability[(cinema_id, film["filmId"])] = ["NowShowing"]
             for group in film.get("showingGroups") or []:
@@ -206,11 +214,17 @@ def collect(client, today, known=None):
                     screenings.append(
                         screening_row(cinema_id, film, group["date"], session)
                     )
+    # One cinema failing is Vue's server having a moment; a quarter or more is Vue being down.
+    if len(skipped) > max(1, len(listed) // 4):
+        raise RuntimeError(
+            f"vue: {len(skipped)} of {len(listed)} cinemas failed; keeping the previous listings"
+        )
     return {
         "cinemas": rows,
         "films": list(films.values()),
         "availability": availability,
         "screenings": screenings,
+        "skipped": skipped,
     }
 
 
